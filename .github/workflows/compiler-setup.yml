@@ -1,0 +1,42 @@
+name: Compiler le Setup (Inno Setup)
+
+on:
+  workflow_dispatch:
+    inputs:
+      kit_tag:
+        description: "Tag de la release brouillon contenant kit.zip"
+        required: true
+        default: "kit-1.7.2"
+
+permissions:
+  contents: write
+
+jobs:
+  compiler:
+    runs-on: windows-latest
+    steps:
+      - name: Télécharger le kit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release download "${{ inputs.kit_tag }}" --repo "${{ github.repository }}" --pattern "kit.zip" --dir .
+          Expand-Archive -Path kit.zip -DestinationPath kit -Force
+          Get-ChildItem kit
+
+      - name: Compiler avec Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc kit\fasoecole.iss
+          Get-ChildItem kit\Output
+
+      - name: Publier le Setup compilé en artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: setup-compile
+          path: kit/Output/*.exe
+          if-no-files-found: error

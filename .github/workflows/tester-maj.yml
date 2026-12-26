@@ -1,0 +1,26 @@
+name: Tester la mise à jour 1.7.1 vers 1.7.2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tester:
+    runs-on: windows-latest
+    steps:
+      - name: Installer 1.7.1 puis 1.7.2 par-dessus
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release download v1.7.1 --repo "${{ github.repository }}" --pattern "FasoEcole-Bureau-Setup-1.7.1.exe" --dir .
+          gh release download v1.7.2 --repo "${{ github.repository }}" --pattern "FasoEcole-Bureau-Setup-1.7.2.exe" --dir .
+          $exe = "$env:LOCALAPPDATA\FasoEcole Bureau\FasoÉcole Bureau.exe"
+          $p1 = Start-Process .\FasoEcole-Bureau-Setup-1.7.1.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+          Write-Host "Installation 1.7.1: code $($p1.ExitCode), version $((Get-Item $exe).VersionInfo.FileVersion)"
+          $p2 = Start-Process .\FasoEcole-Bureau-Setup-1.7.2.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LOG=maj.log" -Wait -PassThru
+          Write-Host "Mise à jour 1.7.2 par-dessus: code $($p2.ExitCode), version $((Get-Item $exe).VersionInfo.FileVersion)"
+          Get-Content maj.log -Tail 15
+          if ($p1.ExitCode -ne 0 -or $p2.ExitCode -ne 0) { exit 1 }

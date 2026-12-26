@@ -1,0 +1,36 @@
+name: Tester le Setup publié
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag de la release à tester"
+        required: true
+        default: "v1.7.2"
+
+permissions:
+  contents: read
+
+jobs:
+  tester:
+    runs-on: windows-latest
+    steps:
+      - name: Télécharger et installer en silence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" --pattern "FasoEcole-Bureau-Setup-*.exe" --dir .
+          $setup = Get-ChildItem FasoEcole-Bureau-Setup-*.exe | Select-Object -First 1
+          Write-Host "Setup: $($setup.Name) $($setup.Length) octets"
+          $p = Start-Process $setup.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LOG=install.log" -Wait -PassThru
+          Write-Host "Code de sortie installation: $($p.ExitCode)"
+          Get-Content install.log -Tail 30
+          $exe = "$env:LOCALAPPDATA\FasoEcole Bureau\FasoÉcole Bureau.exe"
+          Write-Host "Exe installé présent: $(Test-Path $exe)"
+          if (Test-Path $exe) {
+            $v = (Get-Item $exe).VersionInfo
+            Write-Host "Version fichier: $($v.FileVersion) Produit: $($v.ProductName)"
+            Get-ChildItem "$env:LOCALAPPDATA\FasoEcole Bureau" | Measure-Object | ForEach-Object { Write-Host "Fichiers installés (racine): $($_.Count)" }
+          }
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
